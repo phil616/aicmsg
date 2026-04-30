@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+*.go text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+
+# Release artifacts are produced by GitHub Releases and should not be committed.
+# If future large binary/source assets must live in git, track them with Git LFS:
+#   git lfs track "*.png"
+#   git lfs track "*.zip"
+#   git add .gitattributes

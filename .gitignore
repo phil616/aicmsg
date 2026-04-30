@@ -1,0 +1,50 @@
+# Build outputs
+/dist/
+/bin/
+/build/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Release archives and checksums
+*.tar.gz
+*.zip
+*.sha256
+checksums.txt
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.kubeconfig
+id_rsa*
+id_ed25519*
+secrets/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Go
+coverage.out
+*.test
+
+# Editors and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local Git metadata accidentally copied into artifacts
+**/.git/
