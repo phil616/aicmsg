@@ -13,7 +13,6 @@ func TestLoadPrecedence(t *testing.T) {
 	_, binDir := setConfigPaths(t)
 	t.Setenv("AICMSG_API_KEY", "env-key")
 	t.Setenv("AICMSG_MODEL", "env-model")
-	t.Chdir(t.TempDir())
 
 	if err := os.WriteFile(filepath.Join(binDir, ".env"), []byte("AICMSG_API_KEY=file-key\nAICMSG_ENDPOINT=https://example.com/v1\nAICMSG_MODEL=file-model\nAICMSG_LANGUAGE=chinese\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -40,7 +39,6 @@ func TestLoadPrecedence(t *testing.T) {
 func TestLoadHomeEnv(t *testing.T) {
 	clearAICMSGEnv(t)
 	home, _ := setConfigPaths(t)
-	t.Chdir(t.TempDir())
 	dir := filepath.Join(home, ".aicmsg")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -71,7 +69,6 @@ func TestLoadRejectsTooLargeContext(t *testing.T) {
 	t.Setenv("AICMSG_ENDPOINT", "https://example.com/v1")
 	t.Setenv("AICMSG_MODEL", "model")
 	t.Setenv("AICMSG_MAX_CONTEXT_TOKENS", "256001")
-	t.Chdir(t.TempDir())
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected context token limit error")
