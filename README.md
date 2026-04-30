@@ -65,6 +65,21 @@ iwr https://raw.githubusercontent.com/phil616/aicmsg/main/scripts/install.ps1 -U
 
 安装脚本会自动识别操作系统和 CPU 架构，下载对应的 GitHub Release 构建包，校验 `checksums.txt` 中的 SHA256，然后安装到用户 PATH 目录。
 
+自动安装只安装 `aicmsg` 可执行文件，不会自动创建 `.env` 配置文件。安装完成后，需要先写入基础配置：
+
+```bash
+aicmsg -c "AICMSG_API_KEY=你的 API Key"
+aicmsg -c "AICMSG_ENDPOINT=https://api.openai.com/v1"
+aicmsg -c "AICMSG_MODEL=gpt-4o"
+aicmsg -c "AICMSG_LANGUAGE=chinese"
+```
+
+这些命令会把配置持久写入 `$HOME/.aicmsg/.env`。之后就可以在任意 Git 仓库中使用：
+
+```bash
+aicmsg --dry-run
+```
+
 当前 Release 只发布以下四个构建包：
 
 | 系统 | 架构 | 文件 |
@@ -95,6 +110,16 @@ go run . --dry-run
 ```
 
 ## 配置
+
+如果你是通过自动安装脚本安装的，推荐直接使用 `aicmsg -c "KEY=VALUE"` 写入配置：
+
+```bash
+aicmsg -c "AICMSG_API_KEY=你的 API Key"
+aicmsg -c "AICMSG_ENDPOINT=https://api.openai.com/v1"
+aicmsg -c "AICMSG_MODEL=gpt-4o"
+```
+
+也可以手动创建 `.env` 文件。
 
 复制配置模板：
 
