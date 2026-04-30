@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${AICMSG_REPO:-dreamreflex/aicmsg}"
+REPO="${AICMSG_REPO:-phil616/aicmsg}"
 VERSION="${AICMSG_VERSION:-latest}"
 INSTALL_DIR="${AICMSG_INSTALL_DIR:-$HOME/.local/bin}"
 

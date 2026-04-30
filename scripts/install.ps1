@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ([string]::IsNullOrWhiteSpace($Repo)) {
-    $Repo = "dreamreflex/aicmsg"
+    $Repo = "phil616/aicmsg"
 }
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = "latest"

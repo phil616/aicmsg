@@ -41,26 +41,26 @@
 Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dreamreflex/aicmsg/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/phil616/aicmsg/main/scripts/install.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-iwr https://raw.githubusercontent.com/dreamreflex/aicmsg/main/scripts/install.ps1 -UseBasicParsing | iex
+iwr https://raw.githubusercontent.com/phil616/aicmsg/main/scripts/install.ps1 -UseBasicParsing | iex
 ```
 
-如果仓库地址不是 `dreamreflex/aicmsg`，可以通过环境变量覆盖：
+默认 Release 仓库为 `phil616/aicmsg`。如果你 fork 了项目，也可以通过环境变量覆盖：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/owner/aicmsg/main/scripts/install.sh | AICMSG_REPO=owner/aicmsg sh
+curl -fsSL https://raw.githubusercontent.com/phil616/aicmsg/main/scripts/install.sh | AICMSG_REPO=your-name/aicmsg sh
 ```
 
 PowerShell:
 
 ```powershell
-$env:AICMSG_REPO = "owner/aicmsg"
-iwr https://raw.githubusercontent.com/owner/aicmsg/main/scripts/install.ps1 -UseBasicParsing | iex
+$env:AICMSG_REPO = "your-name/aicmsg"
+iwr https://raw.githubusercontent.com/phil616/aicmsg/main/scripts/install.ps1 -UseBasicParsing | iex
 ```
 
 安装脚本会自动识别操作系统和 CPU 架构，下载对应的 GitHub Release 构建包，校验 `checksums.txt` 中的 SHA256，然后安装到用户 PATH 目录。
