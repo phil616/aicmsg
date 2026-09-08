@@ -176,3 +176,45 @@ func setConfigPaths(t *testing.T) (string, string) {
 	})
 	return home, binDir
 }
+
+func TestLoadRejectsMalformedConfig(t *testing.T) {
+	clearAICMSGEnv(t)
+	_, bin := setConfigPaths(t)
+	if err := os.WriteFile(filepath.Join(bin, ".env"), []byte("AICMSG_API_KEY=\"unterminated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil {
+		t.Fatal("ignored malformed file")
+	}
+	if _, err := SetPersistent("AICMSG_MODEL=test"); err == nil {
+		t.Fatal("ignored malformed file during update")
+	}
+}
+func TestLoadRejectsInvalidNumbers(t *testing.T) {
+	for _, key := range []string{"AICMSG_TIMEOUT", "AICMSG_MAX_TOKENS", "AICMSG_MAX_CONTEXT_TOKENS"} {
+		t.Run(key, func(t *testing.T) {
+			clearAICMSGEnv(t)
+			setConfigPaths(t)
+			t.Setenv("AICMSG_API_KEY", "secret")
+			t.Setenv("AICMSG_MODEL", "test")
+			t.Setenv(key, "oops")
+			if _, err := Load(); err == nil {
+				t.Fatal("accepted invalid number")
+			}
+		})
+	}
+}
+func TestPersistentRoundTrip(t *testing.T) {
+	clearAICMSGEnv(t)
+	setConfigPaths(t)
+	for _, value := range []string{"first", "second with spaces", "中文=third"} {
+		path, err := SetPersistent("AICMSG_MODEL=" + value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values, err := godotenv.Read(path)
+		if err != nil || values["AICMSG_MODEL"] != value {
+			t.Fatalf("%v %v", values, err)
+		}
+	}
+}

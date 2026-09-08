@@ -48,3 +48,7 @@ Thumbs.db
 
 # Local Git metadata accidentally copied into artifacts
 **/.git/
+
+
+.codegraph/
+.cursur/

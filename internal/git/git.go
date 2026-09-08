@@ -6,13 +6,21 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"unicode/utf8"
 )
 
 const charsPerTokenEstimate = 4
 
-func IsGitRepo() bool {
-	err := run("rev-parse", "--is-inside-work-tree")
-	return err == nil
+func IsGitRepo() bool { return CheckRepo() == nil }
+func CheckRepo() error {
+	out, err := output("rev-parse", "--is-inside-work-tree")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(out) != "true" {
+		return errors.New("not inside a Git working tree")
+	}
+	return nil
 }
 
 func AddAll() error {
@@ -20,7 +28,7 @@ func AddAll() error {
 }
 
 func GetStagedDiff(maxContextTokens int) (string, error) {
-	out, err := output("diff", "--cached")
+	out, err := output("diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color")
 	if err != nil {
 		return "", err
 	}
@@ -28,67 +36,76 @@ func GetStagedDiff(maxContextTokens int) (string, error) {
 }
 
 func GetCurrentBranch() (string, error) {
-	out, err := output("branch", "--show-current")
+	out, err := output("symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "HEAD", nil
+		}
 		return "", err
 	}
-	branch := strings.TrimSpace(out)
-	if branch == "" {
-		return "HEAD", nil
-	}
-	return branch, nil
+	return strings.TrimSpace(out), nil
 }
-
 func GetLastCommitMessage() (string, error) {
+	if _, err := output("rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "", nil
+		}
+		return "", err
+	}
 	out, err := output("log", "-1", "--pretty=%B")
 	if err != nil {
-		return "", nil
+		return "", err
 	}
 	return strings.TrimSpace(out), nil
 }
 
+// StagedTree detects unresolved conflicts and changes to the index during review.
+func StagedTree() (string, error) {
+	out, err := output("write-tree")
+	return strings.TrimSpace(out), err
+}
+
 func Commit(message string, noVerify bool) error {
-	args := []string{"commit", "-m", message}
+	if strings.TrimSpace(message) == "" || strings.ContainsRune(message, 0) {
+		return errors.New("commit message is empty or contains NUL")
+	}
+	args := []string{"-c", "i18n.commitEncoding=UTF-8", "commit", "--file=-"}
 	if noVerify {
 		args = append(args, "--no-verify")
 	}
-	return run(args...)
+	cmd := exec.Command("git", args...)
+	cmd.Stdin = strings.NewReader(message)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git commit: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
+// This is a byte budget estimate, not a model-specific tokenizer.
 func TruncateDiff(diff string, maxContextTokens int) string {
-	maxDiffChars := maxContextTokens * charsPerTokenEstimate
-	if len(diff) <= maxDiffChars {
+	if maxContextTokens <= 0 {
+		return ""
+	}
+	if maxContextTokens > 256000 {
+		maxContextTokens = 256000
+	}
+	budget := maxContextTokens * charsPerTokenEstimate
+	diff = strings.ToValidUTF8(diff, "�")
+	if len(diff) <= budget {
 		return diff
 	}
-
-	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf("[Diff truncated because it exceeded %d estimated context tokens]\n\n", maxContextTokens))
-
-	if stat, err := output("diff", "--cached", "--stat"); err == nil && strings.TrimSpace(stat) != "" {
-		builder.WriteString("[File statistics]\n")
-		builder.WriteString(stat)
-		builder.WriteString("\n")
+	marker := "\n[Diff truncated]\n"
+	if budget < len(marker) {
+		marker = marker[:budget]
 	}
-
-	builder.WriteString("[Partial diff: first 200 diff lines per file]\n")
-	files := strings.Split(diff, "\ndiff --git ")
-	for i, file := range files {
-		if file == "" {
-			continue
-		}
-		if i > 0 {
-			file = "diff --git " + file
-		}
-		lines := strings.Split(file, "\n")
-		limit := 200
-		if len(lines) < limit {
-			limit = len(lines)
-		}
-		builder.WriteString(strings.Join(lines[:limit], "\n"))
-		builder.WriteString("\n\n")
+	end := budget - len(marker)
+	for end > 0 && !utf8.RuneStart(diff[end]) {
+		end--
 	}
-
-	return builder.String()
+	return diff[:end] + marker
 }
 
 func run(args ...string) error {

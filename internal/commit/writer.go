@@ -1,7 +1,9 @@
 package commit
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -20,20 +22,29 @@ type Options struct {
 	Extra  string
 	DryRun bool
 	NonTTY bool
+	Yes    bool
 }
 
-func Run(cfg config.Config, opts Options) error {
-	if !gitx.IsGitRepo() {
-		return fmt.Errorf("not a git repository")
+func Run(cfg config.Config, opts Options) error { return RunContext(context.Background(), cfg, opts) }
+func RunContext(ctx context.Context, cfg config.Config, opts Options) error {
+	if opts.NonTTY && !opts.DryRun && !opts.Yes {
+		return fmt.Errorf("non-interactive commit requires --yes; use generate to preview")
+	}
+	if err := gitx.CheckRepo(); err != nil {
+		return err
 	}
 
 	if opts.All {
-		color.Cyan("Running git add .")
+		fmt.Fprintln(os.Stderr, "Running git add .")
 		if err := gitx.AddAll(); err != nil {
 			return err
 		}
 	}
 
+	tree, err := gitx.StagedTree()
+	if err != nil {
+		return err
+	}
 	diff, err := gitx.GetStagedDiff(cfg.MaxContextTokens)
 	if err != nil {
 		return err
@@ -42,8 +53,17 @@ func Run(cfg config.Config, opts Options) error {
 		return gitx.ErrNoStagedChanges(opts.All)
 	}
 
-	branch, _ := gitx.GetCurrentBranch()
-	lastCommit, _ := gitx.GetLastCommitMessage()
+	if strings.HasSuffix(diff, "[Diff truncated]\n") {
+		fmt.Fprintln(os.Stderr, "Warning: staged diff was truncated to the configured estimated input budget")
+	}
+	branch, err := gitx.GetCurrentBranch()
+	if err != nil {
+		return err
+	}
+	lastCommit, err := gitx.GetLastCommitMessage()
+	if err != nil {
+		return err
+	}
 
 	client := llm.Client{
 		APIKey:   cfg.APIKey,
@@ -52,8 +72,8 @@ func Run(cfg config.Config, opts Options) error {
 		Timeout:  time.Duration(cfg.Timeout) * time.Second,
 	}
 
-	color.Cyan("Generating commit message with %s", cfg.Model)
-	message, err := client.Complete(prompt.Build(prompt.Input{
+	fmt.Fprintf(os.Stderr, "Generating commit message with %s\n", cfg.Model)
+	message, err := client.CompleteContext(ctx, prompt.Build(prompt.Input{
 		Branch:     branch,
 		LastCommit: lastCommit,
 		Diff:       diff,
@@ -68,7 +88,9 @@ func Run(cfg config.Config, opts Options) error {
 		return fmt.Errorf("generated commit message is empty")
 	}
 
-	color.Green("\nGenerated commit message:\n")
+	if !opts.DryRun {
+		fmt.Fprintln(os.Stderr, "\nGenerated commit message:")
+	}
 	fmt.Println(message)
 
 	if opts.DryRun {
@@ -76,7 +98,7 @@ func Run(cfg config.Config, opts Options) error {
 	}
 
 	finalMessage := message
-	if !opts.NonTTY {
+	if !opts.NonTTY && !opts.Yes {
 		action := ""
 		prompt := &survey.Select{
 			Message: "Use this commit message?",
@@ -114,5 +136,15 @@ func Run(cfg config.Config, opts Options) error {
 		return fmt.Errorf("commit message cannot be empty")
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	currentTree, err := gitx.StagedTree()
+	if err != nil {
+		return err
+	}
+	if currentTree != tree {
+		return fmt.Errorf("staged changes changed during generation/review; rerun aicmsg to generate a matching message")
+	}
 	return gitx.Commit(finalMessage, opts.Yolo)
 }
